@@ -1,131 +1,110 @@
-# COMP3300/COMP6330 -- Assignment 2: File system implementation
+# VVSFS -- A very, very simple file system
 
-# Submission deadline
+This filesystem is a very much slimmed down and simplified version of `ext2` file system. It is designed for pedagogical purposes, to demonstrate how some critical components of a filesystesm work in the Linux operating system. 
 
-Please refer to the Wattle page for this course. 
+## Compiling and running
 
-# Problem description 
+* To compile, simply run `make`. This will create a kernel module `vvsfs.ko`. 
 
-A simplistic filesystem has been created, the vvsfs (see the directory [vvsfs](./vvsfs/)). It plugs into the linux VFS and may be loaded as a kernel module. This filesystem is deficient in a variety of ways.  Your task is to modify/improve/extend this filesystem to explore possible approaches and implementations of filesystems. 
+* To install the module, run `sudo insmod vvsfs.ko`. 
 
-There are three levels of difficulties in this assignment, and your grade will be determined based on the level of difficulties of the task you completed. 
+* To test the file system, first create a disk image file:
 
-## Baseline (70 points).
+    ```
+    dd if=/dev/zero of=mydisk.img bs=1024 count=20484
+    ./mkfs.vvsfs mydisk.img 
+    ```
 
-At this level, you are expected to make the following improvement to VVSFS:
+* Mount the disk image, create a directory, say `testdir`
 
-* enable the filesystem to remove files and directories. 
-* enable the filesystem to rename files and directories.
-* enable the filesystem to store various inode attributes, including owner id, group id, change/access/modification time.
-* entable the filesystem to report various information such as the number of blocks, the number of free blocks, the number of free indoes, etc. (In other words, complete the `vvsfs_statfs()`` function in the super operations).
-
-The maximum points allocated for completing these baseline tasks are 70. 
-
-## Advanced (+20 points).
-
-For this level, you are expected to introduce an indirect pointers block to the data blocks of an inode. In the current version of VVSFS, there are 15 blocks allocated for direct pointers. Modify this so that 14 blocks are allocated to direct pointers and 1 remaining block (the last block in the `i_block[]` member of `vvsfs_inode`) is designated as an indrect pointers block. So this last block should point to another data block, that contains direct pointers to data blocks. 
-All the required Baseline level functionalities must also work with the modified data structure. 
-
-A successful completion of this additional task will gain you at most 20 additional points. 
-
-## Extension (+10 points). 
-
-For this level, you are expected to implement all the required functionalities at the Advanced level, plus one or more of the following features:
-
-* Add the ability to create hard links and symbolic links. 
-
-* Add the ability to create a special (device) files, e.g., a block or a character device file. 
-
-* Implement a filesystem encryption, allowing the filesystem to be locked/unlocked with a password. 
-
-* Incorporate some form of compression to reduce the amount of disk space used. 
-
-* Make the filesystem more robust to data corruption.
-
-* Implement a defragmentation tool for the filesystem.
-
-* Implement a filesystem checker to check and (possibly) repair the filesystem. 
-
-* Implement the filesystem in Rust. :)
-
-* Think up your own extesion!
-
-Completing one or more of these extension tasks will gain you an additional 10 points. 
-
-
-# Working on the assignment
-
-* This assignment is a groupd-based assignment, with 3 members per group. Group registration must be done on Wattle (see the Wattle page for this course for more information). 
-
-* To get started have one member of your team "fork" this assignment repo and add the other members of your team as a __maintainer__ to the repo.
-
-    * **Make sure** that the 'visibility' of your fork is set to **private**.
-    * **Make sure** that you select _your_ namespace. (this is only applicable to students who have greater than normal Gitlab access - others will only be able to select their own namespace.)
-    * **DO NOT RENAME THE PROJECT - LEAVE THE NAME AND URL SLUG EXACTLY AS IS**
-    * You may notice an additional member in your project - `comp3300-2023-s2-marker`. **Do not remove this member from your project**.
-
-
-* Make sure to commit and push to the Gitlab regularly to save your work.
-
-* You may add and write your report source document (`.docx`, `.md`, whatever) to this repository if you wish
-
-* Add your report PDF to this repository with the name "GroupXX_report.pdf" where XX is your group number as appeared on Wattle. **You will still have to submit your PDF report to Turnitin**.
-
-
-# Submission 
-
-There are two parts to this assignment that you must submit:
-
-* Artefact (code): this is your implementation of the filesystem and must be submitted through gitlab. 
-
-* Report (pdf): This must be uploaded to Turnitin, **and** committed and pushed to gitlab. 
-
-We will use the gitlab submission time to determine whether you submitted on time. However, your mark will not be finalised until you have also submitted your report to Turnitin for validation. 
-
-## Late submission policy
-
-**No late submission allowed** without a prior approval from the convenor. Late submission penalty is 100%. 
-
-## Statement of originality
-
-- You must include a Statement of Originality in your report. Use the following template for the statement:
-
-    >   We declare that everything we have submitted in this assignment is entirely our
-  own work, with the following exceptions:
-    >  - list the sources of code you used, articles, blogs, books etc, if any
-    >  - discussions with others related to this assignment, if any 
-
-
-- Read the [ANU page on academic integrity](https://www.anu.edu.au/students/academic-skills/academic-integrity) for more information on academic integrity. 
+    ```
+    sudo mount -o loop -t vvsfs mydisk.img testdir
+    ```
 
 
 
-# Assessment guideline
+## The on-disk organisation 
 
-Relative to the level of accomplishment (i.e., Baseline, Advanced and Extensions as described above), the assignment will be marked based on the following components:
-
-* Artefact (50%):
-
-    * (40%) Functionalities implemented and working correctly. 
-
-    * (10%) Code quality: 
-        - Code cleary formatted and commented
-        - Compiled without errors or warnings
-        - Good coding practice
-
-* Report (40%):
-    * Completeness: all required functionalities explained.
-    * Correctness: explanation of algorithm(s)/data structure(s) used is correct. 
-    * Writing quality: 
-        - Your writing should be concise, readable and comprehensible. Focus on important parts of your code and explain key ideas in the code. Don't waste space by explaining every line of code -- for that you can use comments in the source file. 
-        - Your report should be professionally typeset, so for example, avoid handwritten notes, and if you use screen captures, they must be readable. 
-        - Your report should contain proper acknowledgement/citations if you use any external sources for your ideas. 
-    * Report length <= 2500 words, excluding citations, figures, code excerpts, tables. 
-
-* Presentation (10%)
+VVSFS uses the following overall disk layout:
 
 
+[super block][inode map][data map][inode table][data blocks]
 
-## Further information 
+This is a simplication of `ext2` layout, i.e., it's essentially `ext2` without the cylinder groups. 
 
-If necessary, further information and hints will be provided in the Ed discussion forum for this course.  A Q&A thread will be posted on Ed to respond to frequently asked questions. 
+
+In the current version, VVSFS fixes a number of parameters to some pre-determined constants. This is to make it easier to work with various filesystem structures. 
+
+Instead of fixing the disk size and then work out the rest of the parameters, we start by fixing two parameters: 
+
+* Blocksize: VVSFS uses the block size of 1024 bytes (1KB). This was intentionally chosen to so as to make it easier to use a small `loop` device to test this file system.
+
+* Inode size: 256 bytes; so each block will fit 4 inodes.
+
+The various parameters for the disk structure were then basically decided starting from the inode bitmap and the data bitmap. 
+
+The more precise on-disk structure is thus as follows:
+
+```
+super block:    [info               ]          1 block (only 4 bytes used)
+                [inode maps         ]          1 block (only 512 bytes used)
+                [data block maps    ]          2 blocks 
+inode table:    [inode table        ]       4096 blocks
+data blocks:    [data blocks        ]      16384 blocks
+```
+
+Since the inode bitmap is 512 bytes, it can encode the allocation status of up to `512*8 = 4096` inodes. Similarly, the 2KB data blocks bitmap can encode up to `2048*8 = 16384` data blocks. 
+
+
+## VFS operations
+
+In this simple (and incomplete) implementation some basic VFS operations are implemented. These cover the directory operations for creating files/directories, and the file operations for reading/writing to files.
+
+There are some major differences between this version of VVSFS and the older one that you have seen in the lab: 
+
+* The first is that we implemented some super operations as well. This is because we now have some on-disk data for the super block (mainly the bitmaps).
+
+* The on-disk inode structure now stores pointers to data blocks. More precisely, each inode can have up to 15 data block pointers, so the maximum file size is 15 * 1024 bytes = 15KB. 
+
+* The file operations for read/write are now replaced by generic file operations, and the actual reading/writing is managed through the `address_space` object. This makes it easier to implement read/write to files -- we only need to implement a mapping from a position of a block in a file (i.e., block number relative to the start of the file) to its actual location on disk. The VFS infrastructure will then take care of performing the file read/write operations. 
+
+## Testing 
+
+* To test the file/directory creation (without any data), the `touch` command can be quite useful. 
+  
+* To create small files (a few characters), a simple chain of commands like `echo hello > file1.txt` can be used. 
+
+* The dd command can be used to create larger files, e.g., `dd if=/dev/zero of=testfile bs=1024 count=15` will create the largest allowed file in VVSFS. 
+
+* To test various edge cases, it's best to work out first various limits of the filesystem (e.g., maximum file size, maximum number of directories, etc), and then write a shell script to automate things. 
+
+
+
+
+## Some useful tips
+
+Some general tips when working with VVSFS: 
+
+- Inodes and bitmaps are cached in memory, but data blocks are not. So generally to update inodes and bitmaps, you don't have to directly write them to disk at the point where you modify them. Instead, these in-memory structures can be marked as "dirty" (for the case of inodes). VFS will then run the appropriate functions to flush these to the disk. For inodes, that function is the `vvsfs_write_inode`, and for super blocks it is `vvsfs_sync_fs`. So you only need to write the flushing functionalities for the meta data in one place rather than in several places. 
+
+- For anything that resides in the data blocks you generally need to write to the disk explicitly at the point of modification. Technically, you are not writing directly to the disk, but to a buffer (the `buffer_head` structure). Reading and writing to disks are always done per block (1KB).  
+
+- To read/write to disk blocks explicitly, you will generally execute the following sequence:
+
+    * Use sb_bread() to obtain a buffer_head object associated with the filesystem. This also 'locks' the buffer to avoid concurrent modification. 
+    * For reading: copy the b_data member to your target (local) buffer. For modification, you will copy a local buffer into b_data, and call 'mark_buffer_dirty()'. Don't worry about writing to the actual disks -- VFS takes care of that for you!
+    * Release the buffer_head object using brelse(). 
+    * Do what you want with the local buffer. 
+
+The sb_bread() reads only one block at a time. It takes two arguments: a pointer to the super_block structure (not to be confused with the superblock blocks on disk), and the logical block number on disk. 
+
+- From time to time, you may need to look at what's in a particular struct, or what an VFS internal function does. A useful website to navigate through linux kernel code is [https://elixir.bootlin.com/linux/latest/source](https://elixir.bootlin.com/linux/latest/source).
+
+
+## Useful resources
+
+- Looking at how `ext2` get things done can be quite helpful. You can find the `ext2` source code in the kernel source at [/fs/ext2](https://elixir.bootlin.com/linux/v5.15.84/source/fs/ext2). 
+
+- There are a number of open source simple filesystem implementation on the web that you can use to learn more about VFS. One such implementation, that is based on a simplified ext2-like filesystem, is the [simplefs](https://github.com/sysprog21/simplefs). 
+  
+
